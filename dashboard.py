@@ -35,7 +35,7 @@ if df_all is None or df_top10 is None:
     st.stop()
 
 # --- 2. LEADERBOARD SEMUA DESA ---
-st.header("ðŸŒ Leaderboard Semua Desa Eduwisata")
+st.header("Leaderboard Semua Desa Eduwisata")
 st.markdown("Perbandingan Rasio Edukasi dari seluruh desa yang terdata.")
 
 # Urutkan untuk semua desa
