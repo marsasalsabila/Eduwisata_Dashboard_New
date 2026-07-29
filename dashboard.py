@@ -10,7 +10,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 st.set_page_config(page_title="Dashboard Desa Eduwisata", layout="wide")
 
-st.title("ðŸ–ï¸ Dashboard Analisis Ulasan Desa Eduwisata")
+st.title("Dashboard Analisis Ulasan Desa Eduwisata")
 st.markdown("Visualisasi berbasis analisis NLP (Sentiment Analysis & ABSA) untuk memetakan kekuatan, kelemahan, dan potensi desa eduwisata.")
 
 # --- 1. LOAD DATA ---
@@ -57,7 +57,7 @@ st.plotly_chart(fig_all, use_container_width=True)
 st.divider()
 
 # --- 3. TOP 10 DESA EDUWISATA POTENSIAL ---
-st.header("ðŸ† Top 10 Desa Eduwisata Potensial")
+st.header("Top 10 Desa Eduwisata Potensial")
 st.markdown("Berikut adalah 10 desa terbaik berdasarkan Rasio Edukasi tertinggi.")
 
 # Urutkan dari rasio terendah ke tertinggi untuk chart horizontal Plotly
@@ -78,7 +78,7 @@ st.plotly_chart(fig_leaderboard, use_container_width=True)
 st.divider()
 
 # --- 4. PEMILIHAN DESA (DROPDOWN) ---
-st.header("ðŸ” Analisis Mendalam (Deep-Dive) per Desa")
+st.header("Analisis Mendalam (Deep-Dive) per Desa")
 st.markdown("Pilih desa mana saja dari daftar keseluruhan untuk melihat rincian kekuatannya.")
 # Menggunakan df_all agar SEMUA desa masuk ke dropdown, diurutkan abjad
 semua_desa = sorted(df_all["nama lokasi"].tolist())
@@ -175,7 +175,7 @@ with col2:
 st.divider()
 
 # --- 8. ANALISIS KELUHAN & ACTION PLAN ---
-st.header("ðŸ“‹ Analisis Keluhan & Action Plan (Bidang Pemasaran)")
+st.header("Analisis Keluhan & Action Plan (Bidang Pemasaran)")
 st.markdown("Rincian masalah pada aspek yang mendapat sentimen negatif beserta rekomendasi tindakan yang harus diambil.")
 
 current_year = 2026
@@ -190,7 +190,7 @@ for t in topic_categories:
         
         if not neg_reviews.empty:
             with st.expander(f"Aspek: {t} ({len(neg_reviews)} Keluhan)"):
-                st.markdown("**ðŸ”Ž Keypoints (Contoh Keluhan Pengunjung):**")
+                st.markdown("**Keypoints (Contoh Keluhan Pengunjung):**")
                 # Ambil maksimal 3 keluhan teratas
                 contoh_keluhan = neg_reviews['teks ulasan'].head(3).tolist()
                 for keluhan in contoh_keluhan:
@@ -200,10 +200,10 @@ for t in topic_categories:
                 # Cek umur ulasan untuk Action Plan
                 avg_year = neg_reviews['tahun'].mean()
                 if (current_year - avg_year) >= 2:
-                    st.markdown("**ðŸ’¡ Action Plan:**")
+                    st.markdown("**Action Plan:**")
                     st.info("Oleh karena ulasan-ulasan ini sudah **lebih dari 2 tahun yang lalu**, kemungkinan besar kondisinya sudah berubah. **Action Plan:** Lakukan komunikasi atau koordinasi dengan lembaga/instansi/pemerintah daerah terkait yang berwenang menangani fasilitas/aspek ini untuk memastikan kondisinya saat ini, mengingat peran utama kita berada di Bidang Pemasaran Pariwisata Nusantara Kementerian Pariwisata.")
                 else:
-                    st.markdown("**ðŸš¨ Action Plan:**")
+                    st.markdown("**Action Plan:**")
                     st.warning(f"Ulasan ini **relatif baru**. **Action Plan:** Segera koordinasikan temuan ini ke pihak pengelola desa wisata untuk melakukan evaluasi dan perbaikan pada aspek **{t}** sebelum kampanye pemasaran besar-besaran dilakukan.")
 
 if not has_complaints:
