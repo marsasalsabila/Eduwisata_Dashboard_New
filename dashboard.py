@@ -31,13 +31,12 @@ def load_data():
 df_all, df_top10, df_reviews = load_data()
 
 if df_all is None or df_top10 is None:
+    st.error("Data tidak ditemukan! Pastikan Anda sudah menjalankan run_pipeline.py hingga selesai.")
+    st.stop()
 
 tab_analisis, tab_dataset = st.tabs(["📊 Analisis & Visualisasi", "📁 Dataset Ulasan (Step 4)"])
 
 with tab_analisis:
-        st.error("Data tidak ditemukan! Pastikan Anda sudah menjalankan run_pipeline.py hingga selesai.")
-        st.stop()
-
     # --- 2. LEADERBOARD SEMUA DESA ---
     st.header("Leaderboard Semua Desa Eduwisata")
     st.markdown("Perbandingan Rasio Edukasi dari seluruh desa yang terdata.")
