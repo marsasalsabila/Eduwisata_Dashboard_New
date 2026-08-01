@@ -25,7 +25,7 @@ def run_step_2(input_file, output_file):
         print(f"Error: File {input_file} tidak ditemukan. Jalankan step 1 terlebih dahulu.")
         return False
         
-    df = pd.read_csv(input_file)
+    df = pd.read_csv(input_file, encoding='utf-8-sig')
     
     # Pastikan kolom 'tahun' ada
     if 'tahun' not in df.columns:
@@ -35,7 +35,7 @@ def run_step_2(input_file, output_file):
     df['bobot_waktu'] = df['tahun'].apply(calculate_weight)
     
     os.makedirs(os.path.dirname(output_file), exist_ok=True)
-    df.to_csv(output_file, index=False)
+    df.to_csv(output_file, index=False, encoding='utf-8-sig')
     
     print(f"Berhasil menerapkan bobot waktu. Hasil disimpan di: {output_file}\n")
     return True

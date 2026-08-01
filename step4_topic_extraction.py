@@ -62,7 +62,7 @@ def run_step_4(input_file, output_file_csv, output_file_excel):
         print(f"Error: File {input_file} tidak ditemukan.")
         return False
         
-    df = pd.read_csv(input_file)
+    df = pd.read_csv(input_file, encoding='utf-8-sig')
     analyzer = SentimentIntensityAnalyzer()
     
     print("Mengekstraksi topik dan sentimen dari setiap ulasan...")
@@ -72,7 +72,7 @@ def run_step_4(input_file, output_file_csv, output_file_excel):
     df['segmen_umur_dominan'] = ""
     
     os.makedirs(os.path.dirname(output_file_csv), exist_ok=True)
-    df.to_csv(output_file_csv, index=False)
+    df.to_csv(output_file_csv, index=False, encoding='utf-8-sig')
     
     # Export juga ke Excel untuk kemudahan pengisian manual
     try:

@@ -16,16 +16,16 @@ st.markdown("Visualisasi berbasis analisis NLP (Sentiment Analysis & ABSA) untuk
 # --- 1. LOAD DATA ---
 @st.cache_data
 def load_data():
-    all_path = "output/step5_output.csv"
-    top10_path = "output/step6_top_10_villages.csv"
-    reviews_path = "output/step4_output.csv"
+    all_path = "output/step6_output.csv"
+    top10_path = "output/step7_top_10_villages.csv"
+    reviews_path = "output/step5_output.csv"
     
     if not os.path.exists(top10_path) or not os.path.exists(reviews_path) or not os.path.exists(all_path):
         return None, None, None
         
-    df_all = pd.read_csv(all_path)
-    df_top10 = pd.read_csv(top10_path)
-    df_reviews = pd.read_csv(reviews_path)
+    df_all = pd.read_csv(all_path, encoding='utf-8-sig')
+    df_top10 = pd.read_csv(top10_path, encoding='utf-8-sig')
+    df_reviews = pd.read_csv(reviews_path, encoding='utf-8-sig')
     return df_all, df_top10, df_reviews
 
 df_all, df_top10, df_reviews = load_data()
@@ -34,15 +34,16 @@ if df_all is None or df_top10 is None:
     st.error("Data tidak ditemukan! Pastikan Anda sudah menjalankan run_pipeline.py hingga selesai.")
     st.stop()
 
-tab_analisis, tab_dataset = st.tabs(["📊 Analisis & Visualisasi", "📁 Dataset Ulasan (Step 4)"])
+tab_analisis, tab_dataset = st.tabs(["📊 Analisis & Visualisasi", "📁 Dataset Ulasan (Step 5)"])
 
 with tab_analisis:
     # --- 2. LEADERBOARD SEMUA DESA ---
     st.header("Leaderboard Semua Desa Eduwisata")
-    st.markdown("Perbandingan Rasio Edukasi dari seluruh desa yang terdata.")
+    st.markdown("Perbandingan Rasio Edukasi dari desa yang terdata (minimal 30 ulasan valid).")
 
-    # Urutkan untuk semua desa
-    df_all_sorted = df_all.sort_values(by="rasio_edukasi", ascending=True)
+    # Filter minimal 30 ulasan dan urutkan untuk semua desa
+    df_all_filtered = df_all[df_all["total_ulasan_valid"] >= 30]
+    df_all_sorted = df_all_filtered.sort_values(by="rasio_edukasi", ascending=True)
 
     fig_all = px.bar(
         df_all_sorted,
@@ -127,6 +128,24 @@ with tab_analisis:
 
     df_div = pd.DataFrame(div_data)
 
+    st.divider()
+
+    # --- 5B. DEMOGRAFI UMUR PENGUNJUNG ---
+    st.subheader("Demografi Umur Pengunjung")
+    if 'segmen_umur_dominan' in df_desa.columns:
+        umur_counts = df_desa['segmen_umur_dominan'].value_counts().reset_index()
+        umur_counts.columns = ['Segmen Umur', 'Jumlah Ulasan']
+        fig_pie = px.pie(
+            umur_counts, 
+            values='Jumlah Ulasan', 
+            names='Segmen Umur', 
+            hole=0.4,
+            color_discrete_sequence=px.colors.qualitative.Pastel
+        )
+        st.plotly_chart(fig_pie, use_container_width=True)
+    
+    st.divider()
+
     col1, col2 = st.columns(2)
 
     # --- 6. RADAR CHART ---
@@ -177,40 +196,69 @@ with tab_analisis:
 
     st.divider()
 
-    # --- 8. ANALISIS KELUHAN & ACTION PLAN ---
-    st.header("Analisis Keluhan & Action Plan (Bidang Pemasaran)")
-    st.markdown("Rincian masalah pada aspek yang mendapat sentimen negatif beserta rekomendasi tindakan yang harus diambil.")
+    # --- 8. ANALISIS SENTIMEN & ACTION PLAN ---
+    st.header("Analisis Sentimen & Action Plan (Bidang Pemasaran)")
+    st.markdown("Rincian komentar positif dan negatif pada berbagai aspek beserta rekomendasi tindakan pemasaran yang dapat diambil.")
 
     current_year = 2026
-    has_complaints = False
+    has_feedback = False
 
     for t in topic_categories:
-        if sentiment_counts[t]['Negatif'] > 0:
-            has_complaints = True
-            # Filter ulasan negatif untuk topik ini
-            # Menggunakan regex=False agar karakter seperti '&' tidak dianggap regex
+        pos_count = sentiment_counts[t]['Positif']
+        neg_count = sentiment_counts[t]['Negatif']
+        
+        if pos_count > 0 or neg_count > 0:
+            has_feedback = True
+            # Filter ulasan positif dan negatif untuk topik ini
+            # Menggunakan regex=False agar karakter seperti '&' dan tanda kurung tidak dianggap regex
+            pos_reviews = df_desa[df_desa['topik_dibahas'].fillna("").str.contains(f"{t} (Positif)", regex=False)]
             neg_reviews = df_desa[df_desa['topik_dibahas'].fillna("").str.contains(f"{t} (Negatif)", regex=False)]
 
-            if not neg_reviews.empty:
-                with st.expander(f"Aspek: {t} ({len(neg_reviews)} Keluhan)"):
-                    st.markdown("**Keypoints (Contoh Keluhan Pengunjung):**")
-                    # Ambil maksimal 3 keluhan teratas
-                    contoh_keluhan = neg_reviews['teks ulasan'].head(3).tolist()
-                    for keluhan in contoh_keluhan:
-                        st.markdown(f"- \"*{keluhan}*\"")
+            title_parts = []
+            if len(pos_reviews) > 0:
+                title_parts.append(f"{len(pos_reviews)} Positif")
+            if len(neg_reviews) > 0:
+                title_parts.append(f"{len(neg_reviews)} Negatif")
+            title_suffix = ", ".join(title_parts)
 
-                    st.markdown("---")
-                    # Cek umur ulasan untuk Action Plan
-                    avg_year = neg_reviews['tahun'].mean()
-                    if (current_year - avg_year) >= 2:
-                        st.markdown("**Action Plan:**")
-                        st.info("Oleh karena ulasan-ulasan ini sudah **lebih dari 2 tahun yang lalu**, kemungkinan besar kondisinya sudah berubah. **Action Plan:** Lakukan komunikasi atau koordinasi dengan lembaga/instansi/pemerintah daerah terkait yang berwenang menangani fasilitas/aspek ini untuk memastikan kondisinya saat ini, mengingat peran utama kita berada di Bidang Pemasaran Pariwisata Nusantara Kementerian Pariwisata.")
+            with st.expander(f"Aspek: {t} ({title_suffix})"):
+                col_pos, col_neg = st.columns(2)
+                
+                with col_pos:
+                    if not pos_reviews.empty:
+                        st.success(f"**Sisi Positif ({t})**")
+                        semua_pujian = pos_reviews['teks ulasan'].tolist()
+                        for pujian in semua_pujian:
+                            st.markdown(f"- \"*{pujian}*\"")
+
+                        st.markdown("---")
+                        st.markdown("**Action Plan (Positif):**")
+                        st.info(f"Aspek **{t}** merupakan salah satu kekuatan dan ciri khas desa wisata ini. **Action Plan:** Jadikan aspek ini sebagai materi utama (highlight) dalam kampanye promosi dan pemasaran. Dorong pengunjung untuk membagikan pengalaman positif mereka terkait hal ini di media sosial.")
                     else:
-                        st.markdown("**Action Plan:**")
-                        st.warning(f"Ulasan ini **relatif baru**. **Action Plan:** Segera koordinasikan temuan ini ke pihak pengelola desa wisata untuk melakukan evaluasi dan perbaikan pada aspek **{t}** sebelum kampanye pemasaran besar-besaran dilakukan.")
+                        st.info(f"Belum ada ulasan positif spesifik untuk aspek {t}.")
+                
+                with col_neg:
+                    if not neg_reviews.empty:
+                        st.error(f"**Sisi Negatif / Keluhan ({t})**")
+                        # Ambil semua keluhan
+                        semua_keluhan = neg_reviews['teks ulasan'].tolist()
+                        for keluhan in semua_keluhan:
+                            st.markdown(f"- \"*{keluhan}*\"")
 
-    if not has_complaints:
-        st.success("Luar biasa! Tidak ada keluhan signifikan pada desa wisata ini berdasarkan ulasan pengunjung.")
+                        st.markdown("---")
+                        # Cek umur ulasan untuk Action Plan
+                        avg_year = neg_reviews['tahun'].mean()
+                        if (current_year - avg_year) >= 2:
+                            st.markdown("**Action Plan (Negatif):**")
+                            st.warning("Oleh karena ulasan-ulasan ini sudah **lebih dari 2 tahun yang lalu**, kemungkinan besar kondisinya sudah berubah. **Action Plan:** Lakukan komunikasi atau koordinasi dengan lembaga/instansi/pemerintah daerah terkait yang berwenang menangani fasilitas/aspek ini untuk memastikan kondisinya saat ini, mengingat peran utama kita berada di Bidang Pemasaran Pariwisata Nusantara Kementerian Pariwisata.")
+                        else:
+                            st.markdown("**Action Plan (Negatif):**")
+                            st.error(f"Ulasan ini **relatif baru**. **Action Plan:** Segera koordinasikan temuan ini ke pihak pengelola desa wisata untuk melakukan evaluasi dan perbaikan pada aspek **{t}** sebelum kampanye pemasaran besar-besaran dilakukan.")
+                    else:
+                        st.success(f"Luar biasa! Tidak ada keluhan untuk aspek {t}.")
+
+    if not has_feedback:
+        st.info("Belum ada ulasan positif maupun negatif yang spesifik untuk desa wisata ini pada kategori topik yang ada.")
 
     st.divider()
 
@@ -244,5 +292,13 @@ with tab_analisis:
 
 with tab_dataset:
     st.header("Dataset Ulasan Pengunjung")
-    st.markdown("Ini adalah data mentah hasil ekstraksi topik (Tahap 4) yang digunakan sebagai dasar visualisasi di halaman analisis.")
-    st.dataframe(df_reviews, use_container_width=True)
+    st.markdown("Ini adalah data mentah hasil segmentasi umur (Tahap 5) yang digunakan sebagai dasar visualisasi di halaman analisis.")
+    
+    # Tambahkan filter untuk melihat dataset
+    filter_desa = st.selectbox("Filter Dataset Berdasarkan Desa:", ["Semua Desa"] + semua_desa)
+    
+    if filter_desa == "Semua Desa":
+        st.dataframe(df_reviews, use_container_width=True)
+    else:
+        df_filtered = df_reviews[df_reviews["nama lokasi"] == filter_desa]
+        st.dataframe(df_filtered, use_container_width=True)

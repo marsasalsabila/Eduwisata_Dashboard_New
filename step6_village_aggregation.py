@@ -28,14 +28,14 @@ def get_most_negative_topic(series):
         return "Tidak Ada"
     return max(neg_counts, key=neg_counts.get)
 
-def run_step_5(input_file, output_file):
-    print("--- Tahap 5: Agregasi Level Desa (Grouping & Ratio) ---")
+def run_step_6(input_file, output_file):
+    print("--- Tahap 6: Agregasi Level Desa (Grouping & Ratio) ---")
     
     if not os.path.exists(input_file):
         print(f"Error: File {input_file} tidak ditemukan.")
         return False
         
-    df = pd.read_csv(input_file)
+    df = pd.read_csv(input_file, encoding='utf-8-sig')
     
     print("Mengelompokkan data berdasarkan nama lokasi...")
     
@@ -57,19 +57,38 @@ def run_step_5(input_file, output_file):
         agg_df['kekuatan_utama'] = "Tidak Ada"
         agg_df['kelemahan_utama'] = "Tidak Ada"
     
-    # (Dihapus: Persentase segmen umur karena tidak ada persona tagging)
+    # Persentase segmen umur
+    if 'segmen_umur_dominan' in df.columns:
+        segment_counts = pd.crosstab(df['nama lokasi'], df['segmen_umur_dominan'])
+        segment_pct = segment_counts.div(segment_counts.sum(axis=1), axis=0) * 100
+        
+        # Rapikan nama kolom (misal: "pct_remaja__anak_muda")
+        def clean_col_name(c):
+            c = c.lower().replace(" / ", "_").replace(" ", "_")
+            c = re.sub(r"[()]", "", c)
+            return f"pct_{c}"
+            
+        segment_pct.columns = [clean_col_name(c) for c in segment_pct.columns]
+        segment_pct = segment_pct.reset_index()
+        
+        agg_df = pd.merge(agg_df, segment_pct, on='nama lokasi', how='left')
+        
+        # Isi NaN dengan 0 jika ada desa yang tidak memiliki ulasan di segmen tertentu
+        for col in segment_pct.columns:
+            if col != 'nama lokasi':
+                agg_df[col] = agg_df[col].fillna(0)
     
     # Hitung rasio edukasi
     agg_df['rasio_edukasi'] = agg_df['total_skor_edukasi'] / agg_df['total_ulasan_valid']
     
     os.makedirs(os.path.dirname(output_file), exist_ok=True)
-    agg_df.to_csv(output_file, index=False)
+    agg_df.to_csv(output_file, index=False, encoding='utf-8-sig')
     
     print(f"Berhasil mengagregasi data. Hasil disimpan di: {output_file}\n")
     return True
 
 if __name__ == "__main__":
-    run_step_5(
-        input_file="output/step4_output.csv",
-        output_file="output/step5_output.csv"
+    run_step_6(
+        input_file="output/step5_output.csv",
+        output_file="output/step6_output.csv"
     )

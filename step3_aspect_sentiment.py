@@ -105,7 +105,7 @@ def run_step_3(input_file, output_file):
         print(f"Error: File {input_file} tidak ditemukan.")
         return False
         
-    df = pd.read_csv(input_file)
+    df = pd.read_csv(input_file, encoding='utf-8-sig')
     analyzer = SentimentIntensityAnalyzer()
     
     print("Menghitung Poin Edukasi menggunakan VADER (ini mungkin memakan waktu beberapa saat)...")
@@ -114,7 +114,7 @@ def run_step_3(input_file, output_file):
     df['skor_edu_final'] = df['poin_edukasi'] * df['bobot_waktu']
     
     os.makedirs(os.path.dirname(output_file), exist_ok=True)
-    df.to_csv(output_file, index=False)
+    df.to_csv(output_file, index=False, encoding='utf-8-sig')
     
     print(f"Berhasil menghitung skor edukasi. Hasil disimpan di: {output_file}\n")
     return True
