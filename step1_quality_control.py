@@ -50,6 +50,12 @@ def run_step_1(input_file, output_file):
     }
     if 'nama lokasi' in df.columns:
         df['nama lokasi'] = df['nama lokasi'].replace(location_mapping)
+        df['nama lokasi'] = df['nama lokasi'].replace({"DESA WISATA PLEMPOH": "Desa Wisata Kebondalem Kidul"})
+    
+    # Filter by year 2023 - 2026
+    if 'tahun' in df.columns:
+        df['tahun'] = pd.to_numeric(df['tahun'], errors='coerce')
+        df = df[(df['tahun'] >= 2023) & (df['tahun'] <= 2026)]
     
     # Pastikan kolom 'teks ulasan en' bertipe string, tangani NaN
     df['teks ulasan en'] = df['teks ulasan en'].fillna('')
