@@ -26,6 +26,17 @@ def load_data():
     df_all = pd.read_csv(all_path, encoding='utf-8-sig')
     df_top10 = pd.read_csv(top10_path, encoding='utf-8-sig')
     df_reviews = pd.read_csv(reviews_path, encoding='utf-8-sig')
+    
+    # Calculate weighted scores for plotting
+    for df in [df_all, df_top10]:
+        if 'skor_edukasi_gabungan' in df.columns:
+            df['Edukasi (25%)'] = df['skor_edukasi_gabungan'] * 0.25 * 20
+            df['Pelayanan (15%)'] = df['skor_pelayanan_staf'] * 0.15 * 20
+            df['Fasilitas (15%)'] = df['skor_fasilitas_kebersihan'] * 0.15 * 20
+            df['Akses (15%)'] = df['skor_akses_lokasi'] * 0.15 * 20
+            df['Suasana (15%)'] = df['skor_suasana_alam'] * 0.15 * 20
+            df['Harga & Nilai (15%)'] = df['skor_harga_nilai'] * 0.15 * 20
+            
     return df_all, df_top10, df_reviews
 
 df_all, df_top10, df_reviews = load_data()
@@ -43,17 +54,28 @@ with tab_analisis:
 
     # Filter minimal 30 ulasan dan urutkan untuk semua desa
     df_all_filtered = df_all[df_all["total_ulasan_valid"] >= 30]
-    df_all_sorted = df_all_filtered.sort_values(by="rasio_edukasi", ascending=True)
+    df_all_sorted = df_all_filtered.sort_values(by="skor_keseluruhan", ascending=True)
 
+    kategori_plot = ["Edukasi (25%)", "Pelayanan (15%)", "Fasilitas (15%)", "Akses (15%)", "Suasana (15%)", "Harga & Nilai (15%)"]
+    
     fig_all = px.bar(
         df_all_sorted,
-        x="rasio_edukasi",
+        x=kategori_plot,
         y="nama lokasi",
         orientation="h",
-        hover_data={"rata_rata_rating": ":.2f", "total_ulasan_valid": True},
-        labels={"rasio_edukasi": "Rasio Edukasi", "nama lokasi": "Nama Desa", "rata_rata_rating": "Rating", "total_ulasan_valid": "Total Ulasan"},
-        color="rasio_edukasi",
-        color_continuous_scale="Blues",
+        hover_data={
+            "skor_keseluruhan": ":.2f",
+            "rata_rata_rating": ":.2f", 
+            "total_ulasan_valid": True
+        },
+        labels={
+            "value": "Skor Kontribusi",
+            "variable": "Kategori Penilaian",
+            "skor_keseluruhan": "Total Skor", 
+            "nama lokasi": "Nama Desa", 
+            "rata_rata_rating": "Rating", 
+            "total_ulasan_valid": "Total Ulasan"
+        },
         height=max(400, len(df_all_sorted) * 25) # Auto height agar tidak berdesakan
     )
     st.plotly_chart(fig_all, use_container_width=True)
@@ -62,20 +84,29 @@ with tab_analisis:
 
     # --- 3. TOP 10 DESA EDUWISATA POTENSIAL ---
     st.header("Top 10 Desa Eduwisata Potensial")
-    st.markdown("Berikut adalah 10 desa terbaik berdasarkan Rasio Edukasi tertinggi.")
+    st.markdown("Berikut adalah 10 desa terbaik berdasarkan Skor Keseluruhan tertinggi.")
 
     # Urutkan dari rasio terendah ke tertinggi untuk chart horizontal Plotly
-    df_leaderboard = df_top10.sort_values(by="rasio_edukasi", ascending=True)
+    df_leaderboard = df_top10.sort_values(by="skor_keseluruhan", ascending=True)
 
     fig_leaderboard = px.bar(
         df_leaderboard,
-        x="rasio_edukasi",
+        x=kategori_plot,
         y="nama lokasi",
         orientation="h",
-        hover_data={"rata_rata_rating": ":.2f", "total_ulasan_valid": True},
-        labels={"rasio_edukasi": "Rasio Edukasi", "nama lokasi": "Nama Desa", "rata_rata_rating": "Rating", "total_ulasan_valid": "Total Ulasan"},
-        color="rasio_edukasi",
-        color_continuous_scale="Viridis"
+        hover_data={
+            "skor_keseluruhan": ":.2f",
+            "rata_rata_rating": ":.2f", 
+            "total_ulasan_valid": True
+        },
+        labels={
+            "value": "Skor Kontribusi",
+            "variable": "Kategori Penilaian",
+            "skor_keseluruhan": "Total Skor", 
+            "nama lokasi": "Nama Desa", 
+            "rata_rata_rating": "Rating", 
+            "total_ulasan_valid": "Total Ulasan"
+        }
     )
     st.plotly_chart(fig_leaderboard, use_container_width=True)
 

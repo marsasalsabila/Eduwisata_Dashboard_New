@@ -13,8 +13,8 @@ def run_step_7(input_file, output_file):
     # Filter validitas: minimal 30 ulasan
     df_filtered = df[df['total_ulasan_valid'] >= 30].copy()
     
-    # Urutkan berdasarkan Rasio Edukasi tertinggi
-    df_sorted = df_filtered.sort_values(by='rasio_edukasi', ascending=False)
+    # Urutkan berdasarkan Skor Keseluruhan tertinggi
+    df_sorted = df_filtered.sort_values(by='skor_keseluruhan', ascending=False)
     
     # Ambil 10 teratas
     top_10 = df_sorted.head(10).copy()
