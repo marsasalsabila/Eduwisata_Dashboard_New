@@ -37,9 +37,94 @@ def load_data():
             df['Suasana (15%)'] = df['skor_suasana_alam'] * 0.15 * 20
             df['Harga & Nilai (15%)'] = df['skor_harga_nilai'] * 0.15 * 20
             
+    # ------ NEW CODE FOR COUNTS ------
+    aspect_mapping = {
+        'Fasilitas (15%)': 'Fasilitas & Kebersihan',
+        'Pelayanan (15%)': 'Pelayanan & Staf',
+        'Harga & Nilai (15%)': 'Harga & Nilai',
+        'Suasana (15%)': 'Suasana & Alam',
+        'Akses (15%)': 'Akses & Lokasi'
+    }
+    
+    count_cols = {
+        'Edukasi (25%)': 'count_Edukasi',
+        'Pelayanan (15%)': 'count_Pelayanan',
+        'Fasilitas (15%)': 'count_Fasilitas',
+        'Akses (15%)': 'count_Akses',
+        'Suasana (15%)': 'count_Suasana',
+        'Harga & Nilai (15%)': 'count_Harga_Nilai'
+    }
+    
+    for df in [df_all, df_top10]:
+        for col in count_cols.values():
+            df[col] = 0
+            
+    # Calculate counts from df_reviews
+    for desa, group in df_reviews.groupby('nama lokasi'):
+        # Edukasi uses skor_edu_final > 0
+        edu_count = group[group['skor_edu_final'] > 0].shape[0] if 'skor_edu_final' in group.columns else 0
+        
+        aspect_counts = {k: 0 for k in aspect_mapping.keys()}
+        for topic_str in group['topik_dibahas']:
+            if isinstance(topic_str, str) and topic_str != "Tidak Ada Topik Spesifik":
+                for k, v in aspect_mapping.items():
+                    if v in topic_str:
+                        aspect_counts[k] += 1
+                        
+        for df in [df_all, df_top10]:
+            idx = df['nama lokasi'] == desa
+            if idx.any():
+                df.loc[idx, count_cols['Edukasi (25%)']] = edu_count
+                for k in aspect_mapping.keys():
+                    df.loc[idx, count_cols[k]] = aspect_counts[k]
+    # ---------------------------------
+            
     return df_all, df_top10, df_reviews
 
+@st.cache_data
+def load_ai_usp():
+    ai_path = "output/step8_ai_usp_interpretation.csv"
+    if os.path.exists(ai_path):
+        return pd.read_csv(ai_path, encoding='utf-8-sig')
+    return None
+
+@st.cache_data
+def load_top10_potensial():
+    skor_path = "output/Skor_Lengkap_10_Besar.csv"
+    ranking_path = "output/Ranking_10.csv"
+    if os.path.exists(skor_path) and os.path.exists(ranking_path):
+        df_ranking = pd.read_csv(ranking_path, sep=';', skiprows=1)
+        df_skor = pd.read_csv(skor_path, sep=';', skiprows=1)
+        
+        col_sinyal = df_skor.columns[5]
+        col_sentimen = df_skor.columns[6]
+        col_kelembagaan = df_skor.columns[7]
+        col_akses = df_skor.columns[8]
+        col_diversitas = df_skor.columns[9]
+        
+        df_merged = pd.merge(df_ranking.head(10), df_skor, on="Nama Desa Wisata", how="left")
+        
+        df_final = pd.DataFrame()
+        df_final["Rank"] = df_merged["Peringkat_x"]
+        df_final["Nama Desa Wisata"] = df_merged["Nama Desa Wisata"]
+        df_final["Provinsi"] = df_merged["Provinsi_x"]
+        df_final["Sinyal Edukasi"] = df_merged[col_sinyal]
+        df_final["Sentimen Edukasi"] = df_merged[col_sentimen]
+        df_final["Kelembagaan"] = df_merged[col_kelembagaan]
+        df_final["Akses & Amenitas"] = df_merged[col_akses]
+        df_final["Diversitas Wisatawan"] = df_merged[col_diversitas]
+        df_final["Skor Akhir"] = df_merged["Skor Tertimbang"]
+        df_final["Keterangan Tambahan"] = df_merged["Alasan Tertimbang"].fillna("-")
+        
+        for col in ["Sinyal Edukasi", "Sentimen Edukasi", "Kelembagaan", "Akses & Amenitas", "Diversitas Wisatawan"]:
+            df_final[col] = pd.to_numeric(df_final[col].astype(str).str.replace(',', '.'), errors='coerce').fillna(0)
+            
+        return df_final
+    return None
+
 df_all, df_top10, df_reviews = load_data()
+df_ai_usp = load_ai_usp()
+df_top10_potensial = load_top10_potensial()
 
 if df_all is None or df_top10 is None:
     st.error("Data tidak ditemukan! Pastikan Anda sudah menjalankan run_pipeline.py hingga selesai.")
@@ -50,67 +135,107 @@ tab_analisis, tab_dataset = st.tabs(["📊 Analisis & Visualisasi", "📁 Datase
 with tab_analisis:
     # --- 2. LEADERBOARD SEMUA DESA ---
     st.header("Leaderboard Semua Desa Eduwisata")
-    st.markdown("Perbandingan Rasio Edukasi dari desa yang terdata (minimal 30 ulasan valid).")
+    st.markdown("Perbandingan performa berbagai desa wisata per kategori. Pilih kategori untuk mengurutkan desa.")
 
-    # Filter minimal 30 ulasan dan urutkan untuk semua desa
-    df_all_filtered = df_all[df_all["total_ulasan_valid"] >= 30]
-    df_all_sorted = df_all_filtered.sort_values(by="skor_keseluruhan", ascending=True)
+    # Filter minimal 30 ulasan
+    df_all_filtered = df_all[df_all["total_ulasan_valid"] >= 30].copy()
 
-    kategori_plot = ["Edukasi (25%)", "Pelayanan (15%)", "Fasilitas (15%)", "Akses (15%)", "Suasana (15%)", "Harga & Nilai (15%)"]
+    sort_options = {
+        "Total Skor Keseluruhan": "skor_keseluruhan",
+        "Edukasi": "Edukasi (25%)",
+        "Pelayanan": "Pelayanan (15%)",
+        "Fasilitas": "Fasilitas (15%)",
+        "Akses": "Akses (15%)",
+        "Suasana": "Suasana (15%)",
+        "Harga & Nilai": "Harga & Nilai (15%)"
+    }
+    sort_by_all = st.selectbox("Urutkan berdasarkan kategori (Semua Desa):", list(sort_options.keys()), key="sort_all")
     
+    # Ambil Top 15 berdasarkan urutan yang dipilih, lalu sort ascending agar grafik plotly menampilkannya dari atas ke bawah
+    df_all_sorted = df_all_filtered.nlargest(15, sort_options[sort_by_all]).sort_values(by=sort_options[sort_by_all], ascending=True)
+
     fig_all = px.bar(
         df_all_sorted,
-        x=kategori_plot,
-        y="nama lokasi",
-        orientation="h",
+        x='skor_keseluruhan',
+        y='nama lokasi',
+        orientation='h',
         hover_data={
-            "skor_keseluruhan": ":.2f",
-            "rata_rata_rating": ":.2f", 
-            "total_ulasan_valid": True
+            'skor_keseluruhan': ':.2f',
+            'rata_rata_rating': ':.2f',
+            'total_ulasan_valid': True,
+            'Edukasi (25%)': ':.2f',
+            'Pelayanan (15%)': ':.2f',
+            'Fasilitas (15%)': ':.2f',
+            'Akses (15%)': ':.2f',
+            'Suasana (15%)': ':.2f',
+            'Harga & Nilai (15%)': ':.2f',
+            'nama lokasi': False
         },
         labels={
-            "value": "Skor Kontribusi",
-            "variable": "Kategori Penilaian",
-            "skor_keseluruhan": "Total Skor", 
-            "nama lokasi": "Nama Desa", 
-            "rata_rata_rating": "Rating", 
-            "total_ulasan_valid": "Total Ulasan"
+            'skor_keseluruhan': 'Total Skor', 
+            'rata_rata_rating': 'Rating Keseluruhan', 
+            'total_ulasan_valid': 'Total Ulasan',
+            'Edukasi (25%)': 'Skor Edukasi',
+            'Pelayanan (15%)': 'Skor Pelayanan',
+            'Fasilitas (15%)': 'Skor Fasilitas',
+            'Akses (15%)': 'Skor Akses',
+            'Suasana (15%)': 'Skor Suasana',
+            'Harga & Nilai (15%)': 'Skor Harga & Nilai'
         },
-        height=max(400, len(df_all_sorted) * 25) # Auto height agar tidak berdesakan
+        height=600,
+        color_discrete_sequence=['#1f77b4']
     )
-    st.plotly_chart(fig_all, use_container_width=True)
+    
+    fig_all.update_layout(
+        yaxis=dict(tickfont=dict(size=15))
+    )
+
+    col_chart, col_info = st.columns([3, 1])
+    
+    with col_chart:
+        st.plotly_chart(fig_all, use_container_width=True)
+        
+    with col_info:
+        st.markdown("#### Keterangan Bobot")
+        st.info(
+            "Persentase bobot setiap aspek untuk Total Skor:\n\n"
+            "- **Edukasi**: 25%\n"
+            "- **Pelayanan**: 15%\n"
+            "- **Fasilitas**: 15%\n"
+            "- **Akses**: 15%\n"
+            "- **Suasana**: 15%\n"
+            "- **Harga & Nilai**: 15%"
+        )
 
     st.divider()
 
     # --- 3. TOP 10 DESA EDUWISATA POTENSIAL ---
-    st.header("Top 10 Desa Eduwisata Potensial")
-    st.markdown("Berikut adalah 10 desa terbaik berdasarkan Skor Keseluruhan tertinggi.")
-
-    # Urutkan dari rasio terendah ke tertinggi untuk chart horizontal Plotly
-    df_leaderboard = df_top10.sort_values(by="skor_keseluruhan", ascending=True)
-
-    fig_leaderboard = px.bar(
-        df_leaderboard,
-        x=kategori_plot,
-        y="nama lokasi",
-        orientation="h",
-        hover_data={
-            "skor_keseluruhan": ":.2f",
-            "rata_rata_rating": ":.2f", 
-            "total_ulasan_valid": True
-        },
-        labels={
-            "value": "Skor Kontribusi",
-            "variable": "Kategori Penilaian",
-            "skor_keseluruhan": "Total Skor", 
-            "nama lokasi": "Nama Desa", 
-            "rata_rata_rating": "Rating", 
-            "total_ulasan_valid": "Total Ulasan"
-        }
-    )
-    st.plotly_chart(fig_leaderboard, use_container_width=True)
-
-    st.divider()
+    if df_top10_potensial is not None:
+        st.header("Top 10 Desa Wisata Berpotensi Eduwisata")
+        st.markdown(
+            "Top 10 desa wisata dengan aspek penilaian edukasi, kelembagaan, akses dan amenitas, serta diversitas wisatawan yang didasarkan pada landasan teori berikut:\n"
+            "1. **Anugerah Desa Wisata Indonesia (ADWI)**: Standar kelayakan dasar desa wisata (Kelembagaan & Aksesibilitas).\n"
+            "2. **Community-Based Tourism (CBT)**: Partisipasi masyarakat lokal sebagai pengelola utama untuk keberlanjutan edukasi.\n"
+            "3. **Educational Tourism**: Wisata berbasis pembelajaran aktif (*experiential learning*) sebagai motivasi kunjungan.\n"
+            "4. **Destination Competitiveness Model**: Keberagaman asal wisatawan sebagai indikator daya saing destinasi nasional.\n"
+            "5. **Model 4A (Attraction, Accessibility, Amenity, Ancillary)**: Kerangka kelayakan dasar kelengkapan destinasi wisata."
+        )
+        
+        st.dataframe(
+            df_top10_potensial, 
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Rank": st.column_config.NumberColumn("Rank", format="%d"),
+                "Sinyal Edukasi": st.column_config.ProgressColumn("Sinyal Edukasi", min_value=0, max_value=5, format="%d"),
+                "Sentimen Edukasi": st.column_config.ProgressColumn("Sentimen Edukasi", min_value=0, max_value=5, format="%d"),
+                "Kelembagaan": st.column_config.ProgressColumn("Kelembagaan", min_value=0, max_value=5, format="%d"),
+                "Akses & Amenitas": st.column_config.ProgressColumn("Akses & Amenitas", min_value=0, max_value=5, format="%d"),
+                "Diversitas Wisatawan": st.column_config.ProgressColumn("Diversitas Wisatawan", min_value=0, max_value=5, format="%d"),
+                "Keterangan Tambahan": st.column_config.TextColumn("Keterangan", width="large")
+            }
+        )
+        st.divider()
 
     # --- 4. PEMILIHAN DESA (DROPDOWN) ---
     st.header("Analisis Mendalam (Deep-Dive) per Desa")
@@ -312,10 +437,30 @@ with tab_analisis:
             # Hapus kata-kata umum (stopwords tambahan jika perlu)
             wordcloud = WordCloud(width=800, height=400, background_color="white", colormap="viridis", max_words=100).generate(combined_text)
 
-            fig_wc, ax = plt.subplots(figsize=(10, 5))
-            ax.imshow(wordcloud, interpolation='bilinear')
-            ax.axis("off")
-            st.pyplot(fig_wc)
+            col_wc, col_list = st.columns([2, 1])
+            
+            with col_wc:
+                fig_wc, ax = plt.subplots(figsize=(10, 5))
+                ax.imshow(wordcloud, interpolation='bilinear')
+                ax.axis("off")
+                st.pyplot(fig_wc)
+                
+            with col_list:
+                st.markdown("**Top 10 USP (Kata Kunci Positif):**")
+                top_words = list(wordcloud.words_.keys())[:10]
+                for i, word in enumerate(top_words, 1):
+                    st.markdown(f"{i}. {word.title()}")
+                    
+            st.markdown("---")
+            st.markdown("**🤖 Interpretasi Analisis (USP):**")
+            
+            # Membaca hasil interpretasi cerdas dari AI Google Gemini
+            if df_ai_usp is not None and selected_village in df_ai_usp['nama lokasi'].values:
+                interpretasi_ai = df_ai_usp[df_ai_usp['nama lokasi'] == selected_village]['ai_usp'].values[0]
+                st.info(interpretasi_ai)
+            else:
+                st.warning("Silakan jalankan script AI (step8_generate_ai_usp.py) terlebih dahulu untuk memunculkan interpretasi cerdas dan personal dari AI Google Gemini untuk desa wisata ini.")
+
         except Exception as e:
             st.warning(f"Tidak dapat menghasilkan wordcloud: {e}")
     else:
