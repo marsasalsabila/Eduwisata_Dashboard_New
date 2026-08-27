@@ -135,7 +135,7 @@ tab_analisis, tab_dataset = st.tabs(["📊 Analisis & Visualisasi", "📁 Datase
 with tab_analisis:
     # --- 2. LEADERBOARD SEMUA DESA ---
     st.header("Leaderboard Semua Desa Eduwisata")
-    st.markdown("Perbandingan performa berbagai desa wisata per kategori. Pilih kategori untuk mengurutkan desa.")
+    st.markdown("Berikut adalah gambaran keseluruhan penilaian desa wisata dari berbagai aspek - aspek topik yang sering dibahas berdasarkan ulasan dari sumber Google Maps. Pilih kategori untuk mengurutkan desa.")
 
     # Filter minimal 30 ulasan
     df_all_filtered = df_all[df_all["total_ulasan_valid"] >= 30].copy()
